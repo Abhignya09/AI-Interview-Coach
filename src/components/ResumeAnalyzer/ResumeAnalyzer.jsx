@@ -1,14 +1,17 @@
 import React, { useState, useRef } from "react";
 import pdfToText from "react-pdftotext";
 import * as mammoth from "mammoth";
+import InterviewPage from "../InterviewGen/InterviewPage";
 
 const ResumeAnalyzer = () => {
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeText, setResumeText] = useState("");
+  const [extractedText, setExtractedText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [useTextInput, setUseTextInput] = useState(true);
   const [useJD, setUseJD] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [page, setPage] = useState("analyzer"); // "analyzer" | "interview"
   const [analysisResult, setAnalysisResult] = useState(null);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -71,10 +74,10 @@ Analyze the resume against the job description. Return ONLY valid JSON, no markd
 }
 
 Resume:
-\${resume}
+${resume}
 
 Job Description:
-\${jd}`
+${jd}`
       : `You are a warm, encouraging career coach AND a strict ATS expert. Your analysis must be specific to THIS resume — not generic advice.
 
 STRICT RULES:
@@ -94,7 +97,7 @@ Analyze this resume for ATS compatibility. Return ONLY valid JSON, no markdown, 
 }
 
 Resume:
-\${resume}`;
+${resume}`;
 
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -138,6 +141,9 @@ Resume:
       if (!resumeContent) throw new Error("Resume content is empty.");
       if (useJD && !jobDescription.trim()) throw new Error("Please paste a job description.");
 
+      // Save extracted text so InterviewPage can use it
+      setExtractedText(resumeContent);
+
       const result = await analyzeResume(
         resumeContent,
         useJD ? jobDescription.trim() : null
@@ -158,7 +164,6 @@ Resume:
       setIsAnalyzing(false);
     }
   };
-
 
   // ─── HELPERS ───────────────────────────────────────────────────
   const scoreColor = (s) =>
@@ -299,6 +304,21 @@ Resume:
             ))}
           </div>
         )}
+
+        {/* ── Interview Prep Button ── */}
+        <button
+          onClick={() => setPage("interview")}
+          style={{
+            width: "100%", padding: 12, fontSize: 14, fontWeight: 700,
+            borderRadius: 10, border: "none",
+            background: "#0f172a", color: "#fff",
+            cursor: "pointer", transition: "opacity 0.2s",
+          }}
+          onMouseOver={(e) => e.currentTarget.style.opacity = "0.85"}
+          onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
+        >
+          🎤 Practice Interview Questions
+        </button>
       </div>
     );
   };
@@ -362,6 +382,18 @@ Resume:
   );
 
   // ─── MAIN RENDER ───────────────────────────────────────────────
+
+  // Show InterviewPage when page === "interview"
+  if (page === "interview") {
+    return (
+      <InterviewPage
+        resumeText={extractedText}
+        jobDescription={jobDescription}
+        onBack={() => setPage("analyzer")}
+      />
+    );
+  }
+
   return (
     <div style={{ minHeight: "100vh", background: "#f8fafc", fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}>
       {/* Top navbar */}
@@ -371,19 +403,12 @@ Resume:
           <span style={{ fontSize: 16, fontWeight: 700, color: "#111827" }}>ATS Resume Analyzer</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {/* <span style={{ fontSize: 11, background: "#f0fdf4", color: "#15803d", border: "1px solid #bbf7d0", borderRadius: 99, padding: "3px 10px", fontWeight: 600 }}>FREE</span> */}
           <span style={{ fontSize: 12, color: "#9ca3af" }}>Powered by Groq · llama-3.3-70b</span>
         </div>
       </div>
 
-      {/* API key banner */}
-      {/* <div style={{ background: "#fffbeb", borderBottom: "1px solid #fde68a", padding: "8px 2rem", fontSize: 12, color: "#92400e", display: "flex", alignItems: "center", gap: 6 }}>
-        🔑 Set <code style={{ background: "#fef3c7", padding: "1px 6px", borderRadius: 4 }}>REACT_APP_GROQ_API_KEY</code> in your <code style={{ background: "#fef3c7", padding: "1px 6px", borderRadius: 4 }}>.env</code> file.
-        Get a free key at <a href="https://console.groq.com" target="_blank" rel="noreferrer" style={{ color: "#d97706", fontWeight: 600 }}>console.groq.com →</a>
-      </div> */}
-
       {/* Two column layout */}
-      <div style={{ display: "grid", gridTemplateColumns: "420px 1fr", gap: 0, minHeight: "calc(100vh - 96px)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "420px 1fr", gap: 0, minHeight: "calc(100vh - 56px)" }}>
         {/* Left: Input panel */}
         <div style={{ background: "#fff", borderRight: "1px solid #e5e7eb", padding: "1.75rem 1.5rem", overflowY: "auto" }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#111827", marginBottom: 16, textTransform: "uppercase", letterSpacing: "0.06em" }}>Resume Input</div>
